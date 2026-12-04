@@ -85,7 +85,7 @@ VaidyaVoice/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py              # FastAPI gateway with lifespan
-│   │   ├── config.py            # Settings (placeholder API keys)
+│   │   ├── config.py            # Settings from environment variables
 │   │   ├── models/
 │   │   │   └── schemas.py       # Pydantic request/response models
 │   │   ├── api/
@@ -145,12 +145,10 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Create .env
-cat > .env <<EOF
-SARVAM_API_KEY=your_key
-NEO4J_URI=neo4j+s://your_instance.neo4j.io:7687
-NEO4J_PASSWORD=your_password
-EOF
+# Copy .env.example to .env and fill in real credentials
+# (SARVAM_API_KEY, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD).
+# Do not commit .env.
+cp .env.example .env
 
 uvicorn app.main:app --reload
 ```

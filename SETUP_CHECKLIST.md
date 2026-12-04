@@ -41,7 +41,9 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 # Set env vars (or copy .env.example to .env and fill in)
+export SARVAM_API_KEY=your_key
 export NEO4J_URI=your_uri
+export NEO4J_USER=your_user
 export NEO4J_PASSWORD=your_password
 
 # Run tests
@@ -55,9 +57,10 @@ Expected: All 3 tests should pass (Neo4j, Sarvam API, Sarvam TTS).
 1. Push code to GitHub
 2. Go to https://render.com → "Blueprints" → "New Blueprint Instance"
 3. Select your repo → Render reads `render.yaml` automatically
-4. Add these **secret env vars** in Render Dashboard:
-   - `SARVAM_API_KEY` (already in config, but verify)
+4. Add these **secret env vars** in Render Dashboard (they are no longer in source):
+   - `SARVAM_API_KEY`
    - `NEO4J_URI`
+   - `NEO4J_USER`
    - `NEO4J_PASSWORD`
    - `GOOGLE_MAPS_API_KEY` (optional)
 5. Deploy — Render auto-creates: Web Service + Workflow + Postgres + Redis

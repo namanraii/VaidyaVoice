@@ -12,14 +12,25 @@ from app.models.schemas import LanguageCode
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-SARVAM_HEADERS = {
-    "api-subscription-key": settings.sarvam_api_key,
-    "Content-Type": "application/json"
-}
+def _require_sarvam_key() -> None:
+    if not settings.sarvam_api_key:
+        raise RuntimeError(
+            "Sarvam API key is not configured. "
+            "Set the SARVAM_API_KEY environment variable."
+        )
 
-FORM_HEADERS = {
-    "api-subscription-key": settings.sarvam_api_key
-}
+
+def _json_headers() -> dict:
+    _require_sarvam_key()
+    return {
+        "api-subscription-key": settings.sarvam_api_key,
+        "Content-Type": "application/json",
+    }
+
+
+def _form_headers() -> dict:
+    _require_sarvam_key()
+    return {"api-subscription-key": settings.sarvam_api_key}
 
 
 def _strip_code_fence(content: str) -> str:
@@ -106,7 +117,7 @@ class SarvamService:
         
         response = await self.client.post(
             f"{self.base_url}/speech-to-text",
-            headers=FORM_HEADERS,
+            headers=_form_headers(),
             data=data,
             files=files
         )
@@ -151,7 +162,7 @@ class SarvamService:
         
         response = await self.client.post(
             f"{self.base_url}/text-to-speech",
-            headers=SARVAM_HEADERS,
+            headers=_json_headers(),
             json=payload
         )
         response.raise_for_status()
@@ -193,7 +204,7 @@ class SarvamService:
         
         response = await self.client.post(
             f"{self.base_url}/v1/chat/completions",
-            headers=SARVAM_HEADERS,
+            headers=_json_headers(),
             json=payload
         )
         response.raise_for_status()
@@ -294,7 +305,7 @@ class SarvamService:
         payload = {"input": text}
         response = await self.client.post(
             f"{self.base_url}/text-lid",
-            headers=SARVAM_HEADERS,
+            headers=_json_headers(),
             json=payload
         )
         response.raise_for_status()
@@ -329,7 +340,7 @@ class SarvamService:
         }
         response = await self.client.post(
             f"{self.base_url}/translate",
-            headers=SARVAM_HEADERS,
+            headers=_json_headers(),
             json=payload
         )
         response.raise_for_status()

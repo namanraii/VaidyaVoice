@@ -3,9 +3,9 @@ import re
 from neo4j import GraphDatabase
 from sentence_transformers import SentenceTransformer
 
-URI = "neo4j+s://35ddc00e.databases.neo4j.io:7687"
-USER = "35ddc00e"
-PASSWORD = "aya4oQPbzyMbsiTGQ65DBKNkOB8OxmnZEEwP2rb75Xs"
+URI = os.environ.get("NEO4J_URI", "")
+USER = os.environ.get("NEO4J_USER", "")
+PASSWORD = os.environ.get("NEO4J_PASSWORD", "")
 
 def run_cypher_file(session, file_path):
     print(f"Reading {file_path}...")
@@ -37,6 +37,11 @@ def run_cypher_file(session, file_path):
         print(f"Executed data.cypher contents as a single transaction successfully.")
 
 def populate():
+    if not URI or not USER or not PASSWORD:
+        raise SystemExit(
+            "Neo4j credentials are not configured. "
+            "Set the NEO4J_URI, NEO4J_USER, and NEO4J_PASSWORD environment variables."
+        )
     print("Connecting to Neo4j AuraDB...")
     driver = GraphDatabase.driver(URI, auth=(USER, PASSWORD))
     
