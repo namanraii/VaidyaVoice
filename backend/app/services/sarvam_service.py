@@ -22,6 +22,56 @@ FORM_HEADERS = {
 }
 
 
+def _strip_code_fence(content: str) -> str:
+    """Remove a surrounding Markdown code fence (e.g. ```json ... ```) if present."""
+    content = content.strip()
+    if content.startswith("```"):
+        lines = content.split("\n")
+        if lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].startswith("```"):
+            lines = lines[:-1]
+        content = "\n".join(lines).strip()
+    return content
+
+
+def parse_symptom_extraction(content: Optional[str], transcript: str) -> Dict[str, Any]:
+    """Parse the LLM's symptom-extraction reply into a safe dict.
+
+    Always returns {symptoms: list[str], urgency: str, free_text: str}. Callers
+    use ``.get()`` and ``len(symptoms)``, so a reply that is valid JSON but not an
+    object (e.g. a list), or has ``symptoms`` as a bare string, must not crash
+    the pipeline or count each character as a separate symptom.
+    """
+    fallback = {"symptoms": [], "urgency": "low", "free_text": transcript}
+    if content is None:
+        return fallback
+    content = _strip_code_fence(content)
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError:
+        logger.error(f"Failed to parse LLM response: {content}")
+        return fallback
+    if not isinstance(data, dict):
+        logger.error(f"LLM response is not a JSON object: {content}")
+        return fallback
+
+    symptoms = data.get("symptoms", [])
+    if isinstance(symptoms, str):
+        symptoms = [symptoms]
+    elif not isinstance(symptoms, list):
+        symptoms = []
+    symptoms = [s.strip() for s in symptoms if isinstance(s, str) and s.strip()]
+
+    urgency = data.get("urgency", "low")
+    if not isinstance(urgency, str):
+        urgency = "low"
+    free_text = data.get("free_text")
+    if not isinstance(free_text, str) or not free_text.strip():
+        free_text = transcript
+    return {"symptoms": symptoms, "urgency": urgency, "free_text": free_text}
+
+
 class SarvamService:
     """Unified Sarvam AI API client with REST, WebSocket, and Batch support."""
     
@@ -185,22 +235,7 @@ class SarvamService:
         content = response["choices"][0]["message"]["content"]
         if content is None:
             logger.error("LLM content is None. Finish reason might be length cutoff.")
-            return {"symptoms": [], "urgency": "low", "free_text": transcript}
-            
-        content = content.strip()
-        if content.startswith("```"):
-            lines = content.split("\n")
-            if lines[0].startswith("```"):
-                lines = lines[1:]
-            if lines and lines[-1].startswith("```"):
-                lines = lines[:-1]
-            content = "\n".join(lines).strip()
-            
-        try:
-            return json.loads(content)
-        except json.JSONDecodeError:
-            logger.error(f"Failed to parse LLM response: {content}")
-            return {"symptoms": [], "urgency": "low", "free_text": transcript}
+        return parse_symptom_extraction(content, transcript)
     
     async def compose_triage_response(
         self, 
@@ -248,17 +283,7 @@ class SarvamService:
             logger.warning("compose_triage_response returned None (length cutoff or format issue). Using fallback.")
             return f"Based on your symptoms, it could be related to {condition}. Please consult a medical professional for a proper diagnosis."
             
-        content = content.strip()
-        # Remove any Markdown code block wrapping if present
-        if content.startswith("```"):
-            lines = content.split("\n")
-            if lines[0].startswith("```"):
-                lines = lines[1:]
-            if lines and lines[-1].startswith("```"):
-                lines = lines[:-1]
-            content = "\n".join(lines).strip()
-            
-        return content
+        return _strip_code_fence(content)
     
     # ───────────────────────────────────────────────────────────
     # Language Identification (LID)
